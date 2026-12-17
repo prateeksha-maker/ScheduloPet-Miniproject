@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private authenticated student profile isolated to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified user email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last profile update server timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "TimetableEntry": {
+      "title": "TimetableEntry",
+      "description": "A recurring weekly class or study block in a student's timetable.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "day": {
+          "type": "string",
+          "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+          "description": "Day of the week (Monday through Saturday)."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Subject or course title."
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Class start time in 24h HH:mm format."
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Class end time in 24h HH:mm format."
+        },
+        "roomNumber": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional classroom or building identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Entry creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Entry last update server timestamp."
+        }
+      },
+      "required": ["userId", "day", "subject", "startTime", "endTime", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A daily student habit definition.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Habit title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional habit notes."
+        },
+        "reminderTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(|([01]\\d|2[0-3]):[0-5]\\d)$",
+          "description": "Optional daily reminder time in HH:mm format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Habit creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Habit update server timestamp."
+        }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "HabitRecord": {
+      "title": "HabitRecord",
+      "description": "Daily completion record for a specific habit and YYYY-MM-DD date.",
+      "type": "object",
+      "properties": {
+        "habitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent Habit document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date YYYY-MM-DD."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the habit was completed on this date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last completion toggle server timestamp."
+        }
+      },
+      "required": ["habitId", "userId", "date", "completed", "updatedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "A scheduled event, exam, deadline, or activity on the student calendar.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Event title."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Event date in YYYY-MM-DD format."
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Event start time in HH:mm format."
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Event end time in HH:mm format."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional event notes."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Academic", "Exam", "Assignment", "Personal", "Club", "Wellness"],
+          "description": "Event category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Event creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Event update server timestamp."
+        }
+      },
+      "required": ["userId", "title", "date", "startTime", "endTime", "category", "createdAt", "updatedAt"]
+    },
+    "CompanionState": {
+      "title": "CompanionState",
+      "description": "Private Mochi Floating Companion Widget preferences, care stats, and attendance log.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching document ID."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the floating Mochi widget is enabled."
+        },
+        "hunger": {
+          "type": "integer",
+          "description": "Mochi hunger percentage (0 to 100)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Accumulated study and attendance XP."
+        },
+        "alertLeadMinutes": {
+          "type": "integer",
+          "enum": [5, 10, 15],
+          "description": "Proactive upcoming class notification lead time in minutes."
+        },
+        "positionX": {
+          "type": "number",
+          "description": "Optional persisted horizontal screen offset."
+        },
+        "positionY": {
+          "type": "number",
+          "description": "Optional persisted vertical screen offset."
+        },
+        "attendedClassKeys": {
+          "type": "array",
+          "description": "Bounded list of recent YYYY-MM-DD:classId attendance keys (max 20)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last companion update server timestamp."
+        }
+      },
+      "required": ["userId", "enabled", "hunger", "xp", "alertLeadMinutes", "attendedClassKeys", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account profiles."
+    },
+    "/timetables/{timetableId}": {
+      "schema": { "$ref": "#/entities/TimetableEntry" },
+      "description": "User-scoped weekly timetable class entries."
+    },
+    "/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User-scoped daily habit definitions."
+    },
+    "/habitRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/HabitRecord" },
+      "description": "User-scoped daily habit completion records."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "User-scoped calendar events and deadlines."
+    },
+    "/companions/{userId}": {
+      "schema": { "$ref": "#/entities/CompanionState" },
+      "description": "Private Mochi companion widget state and preferences per user."
+    }
+  }
+}

@@ -1,0 +1,249 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimeHHmm(val) {
+      return val is string && val.size() == 5 && val.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidOptionalTimeHHmm(val) {
+      return val is string && val.size() <= 5 && val.matches('^(|([01]\\d|2[0-3]):[0-5]\\d)$');
+    }
+
+    function isValidDateYMD(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableEntry(data) {
+      return data.keys().hasAll(['userId', 'day', 'subject', 'startTime', 'endTime', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'day', 'subject', 'startTime', 'endTime', 'roomNumber', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && isValidTimeHHmm(data.startTime)
+        && isValidTimeHHmm(data.endTime)
+        && (!('roomNumber' in data) || (data.roomNumber is string && data.roomNumber.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'description', 'reminderTime', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && (!('reminderTime' in data) || isValidOptionalTimeHHmm(data.reminderTime))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabitRecord(data) {
+      return data.keys().hasAll(['habitId', 'userId', 'date', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['habitId', 'userId', 'date', 'completed', 'updatedAt'])
+        && isValidId(data.habitId)
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidDateYMD(data.date)
+        && data.completed is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarEvent(data) {
+      return data.keys().hasAll(['userId', 'title', 'date', 'startTime', 'endTime', 'category', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'date', 'startTime', 'endTime', 'description', 'category', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidDateYMD(data.date)
+        && isValidTimeHHmm(data.startTime)
+        && isValidTimeHHmm(data.endTime)
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.category in ['Academic', 'Exam', 'Assignment', 'Personal', 'Club', 'Wellness']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanionState(data) {
+      return data.keys().hasAll(['userId', 'enabled', 'hunger', 'xp', 'alertLeadMinutes', 'attendedClassKeys', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'enabled', 'hunger', 'xp', 'alertLeadMinutes', 'positionX', 'positionY', 'attendedClassKeys', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.enabled is bool
+        && data.hunger is int && data.hunger >= 0 && data.hunger <= 100
+        && data.xp is int && data.xp >= 0 && data.xp <= 1000000
+        && data.alertLeadMinutes in [5, 10, 15]
+        && (!('positionX' in data) || (data.positionX is number && data.positionX >= 0 && data.positionX <= 10000))
+        && (!('positionY' in data) || (data.positionY is number && data.positionY >= 0 && data.positionY <= 10000))
+        && data.attendedClassKeys is list
+        && data.attendedClassKeys.size() <= 20
+        && (data.attendedClassKeys.size() == 0 || (data.attendedClassKeys[0] is string && data.attendedClassKeys[0].size() >= 1 && data.attendedClassKeys[0].size() <= 160))
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Users: strict PII isolation, no list queries
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Timetables: user-owned weekly schedule entries
+    match /timetables/{timetableId} {
+      allow get: if isValidId(timetableId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(timetableId)
+        && isSignedIn()
+        && isValidTimetableEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(timetableId)
+        && isOwner(existing().userId)
+        && isValidTimetableEntry(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['day', 'subject', 'startTime', 'endTime', 'roomNumber', 'updatedAt']);
+      allow delete: if isValidId(timetableId) && isOwner(existing().userId);
+    }
+
+    // Habits: user-owned daily habits
+    match /habits/{habitId} {
+      allow get: if isValidId(habitId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(habitId)
+        && isSignedIn()
+        && isValidHabit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(habitId)
+        && isOwner(existing().userId)
+        && isValidHabit(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'reminderTime', 'updatedAt']);
+      allow delete: if isValidId(habitId) && isOwner(existing().userId);
+    }
+
+    // Habit Records: daily completion records tied to an owned Habit
+    match /habitRecords/{recordId} {
+      allow get: if isValidId(recordId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(recordId)
+        && isSignedIn()
+        && isValidHabitRecord(incoming())
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/habits/$(incoming().habitId))
+        && get(/databases/$(database)/documents/habits/$(incoming().habitId)).data.userId == request.auth.uid;
+      allow update: if isValidId(recordId)
+        && isOwner(existing().userId)
+        && isValidHabitRecord(incoming())
+        && incoming().userId == existing().userId
+        && incoming().habitId == existing().habitId
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isOwner(existing().userId);
+    }
+
+    // Events: user-owned calendar events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(eventId)
+        && isSignedIn()
+        && isValidCalendarEvent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isOwner(existing().userId)
+        && isValidCalendarEvent(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'startTime', 'endTime', 'description', 'category', 'updatedAt']);
+      allow delete: if isValidId(eventId) && isOwner(existing().userId);
+    }
+
+    // Companions: user-owned Mochi floating widget state & preferences
+    match /companions/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidCompanionState(incoming())
+        && incoming().userId == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidCompanionState(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['alertLeadMinutes', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['positionX', 'positionY', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['hunger', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'attendedClassKeys', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+  }
+}

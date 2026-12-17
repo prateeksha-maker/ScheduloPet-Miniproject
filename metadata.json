@@ -1,0 +1,8 @@
+{
+  "name": "ScheduloPet – Smart Student Planner",
+  "description": "An elegant, pet-themed student productivity planner combining Timetable Management with Excel/Photo/PDF extraction, Daily Habit Tracking, and Monthly Calendar Event Management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
